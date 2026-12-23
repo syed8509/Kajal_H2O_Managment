@@ -1,7 +1,8 @@
 import "dotenv/config";
 import mongoose from "mongoose";
-import { Customer } from "./models.js";
-import { normalizeIndianMobile } from "./business.js";
+// import { Customer } from "./models/index.js";
+import { Customer } from "./models/Customer.js";
+import { normalizeIndianMobile } from "./services/business.js";
 
 if (!process.env.MONGODB_URI) {
   console.error("Missing MONGODB_URI. Set it to the target database before running this read-only check.");

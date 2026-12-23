@@ -1,7 +1,8 @@
 import "dotenv/config";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
-import { Owner } from "./models.js";
+// import { Owner } from "./models/index.js";
+import { Owner } from "./models/Owner.js";
 
 if (!process.env.MONGODB_URI || !process.env.JWT_SECRET) {
   console.error("Set MONGODB_URI and JWT_SECRET in server/.env first.");

@@ -1,42 +1,5 @@
 import mongoose from "mongoose";
-import { isValidIndianMobile, orderDue } from "./business.js";
-
-const customerSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true, trim: true, maxlength: 120 },
-    phone: {
-      type: String,
-      trim: true,
-      validate: {
-        validator: (value) => !value || isValidIndianMobile(value),
-        message: "Invalid Indian mobile number.",
-      },
-    },
-    whatsappPhone: { type: String, trim: true, maxlength: 20 },
-    type: {
-      type: String,
-      enum: ["Shop", "Hotel", "Home", "Office", "Bar", "Event", "Other"],
-      default: "Shop",
-    },
-    address: { type: String, trim: true, default: "", maxlength: 500 },
-    notes: { type: String, trim: true, default: "", maxlength: 1000 },
-    active: { type: Boolean, default: true },
-    accountingLockToken: { type: String, default: null },
-    accountingLockExpiresAt: { type: Date, default: null },
-  },
-  { timestamps: true },
-);
-customerSchema.index(
-  { phone: 1 },
-  {
-    name: "uniq_active_customer_phone",
-    unique: true,
-    partialFilterExpression: {
-      active: true,
-      phone: { $type: "string", $gt: "" },
-    },
-  },
-);
+import { orderDue } from "../services/business.js";
 
 const orderItemSchema = new mongoose.Schema(
   {
@@ -228,21 +191,4 @@ orderSchema.virtual("due").get(function () {
 orderSchema.set("toJSON", { virtuals: true });
 orderSchema.set("toObject", { virtuals: true });
 
-export const Customer = mongoose.model("Customer", customerSchema);
 export const Order = mongoose.model("Order", orderSchema);
-
-const ownerSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true },
-    email: {
-      type: String,
-      required: true,
-      unique: true,
-      lowercase: true,
-      trim: true,
-    },
-    passwordHash: { type: String, required: true },
-  },
-  { timestamps: true },
-);
-export const Owner = mongoose.model("Owner", ownerSchema);

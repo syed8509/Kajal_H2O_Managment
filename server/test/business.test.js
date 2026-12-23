@@ -83,9 +83,12 @@ test("customer phones normalize formatting while blank phones remain optional", 
 test("active customers have a unique phone index that excludes blank and archived records", () => {
   const phone = Customer.schema.path("phone");
   assert.equal(phone.options.required, undefined);
-  const index = Customer.schema.indexes().find(([keys, options]) =>
-    keys.phone === 1 && options.name === "uniq_active_customer_phone",
-  );
+  const index = Customer.schema
+    .indexes()
+    .find(
+      ([keys, options]) =>
+        keys.phone === 1 && options.name === "uniq_active_customer_phone",
+    );
   assert.ok(index);
   assert.equal(index[1].unique, true);
   assert.deepEqual(index[1].partialFilterExpression, {
@@ -521,7 +524,11 @@ test("empty customer ledger returns the compatible zero balance shape", () => {
 
 test("large customer history retains every ledger row and reconciles", () => {
   const history = Array.from({ length: 250 }, (_, index) => ({
-    ...order("Delivered", `2026-04-${String((index % 28) + 1).padStart(2, "0")}`, 10),
+    ...order(
+      "Delivered",
+      `2026-04-${String((index % 28) + 1).padStart(2, "0")}`,
+      10,
+    ),
     _id: `large-ledger-${index}`,
     orderNumber: `KH-LARGE-${index}`,
     createdAt: new Date(Date.UTC(2026, 3, 1, 8, index)).toISOString(),
@@ -548,7 +555,13 @@ test("ledger timing hooks report FIFO work without changing financial outputs", 
       _id: "timed-second",
       orderNumber: "KH-TIMED-2",
       createdAt: "2026-04-02T08:00:00.000Z",
-      payments: [{ _id: "timed-payment", amount: 40, paidAt: "2026-04-02T09:00:00.000Z" }],
+      payments: [
+        {
+          _id: "timed-payment",
+          amount: 40,
+          paidAt: "2026-04-02T09:00:00.000Z",
+        },
+      ],
     },
   ];
   const measuredDurations = [];

@@ -4,18 +4,22 @@ import {
   customerLedgerTotals,
   orderTotal,
   transactionTimestamp,
-} from "./business.js";
+} from "../services/business.js";
 
 const timezoneOffsetMinutes = 330;
-const indiaDateLabel = (timestamp) => new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Kolkata",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-}).format(new Date(timestamp));
-const indiaTimestamp = (value) => value instanceof Date && Number.isFinite(value.getTime())
-  ? new Date(value.getTime() + timezoneOffsetMinutes * 60_000).toISOString().replace("Z", "+05:30")
-  : "";
+const indiaDateLabel = (timestamp) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(timestamp));
+const indiaTimestamp = (value) =>
+  value instanceof Date && Number.isFinite(value.getTime())
+    ? new Date(value.getTime() + timezoneOffsetMinutes * 60_000)
+        .toISOString()
+        .replace("Z", "+05:30")
+    : "";
 
 function exportError(message, statusCode) {
   const error = new Error(message);
@@ -51,10 +55,13 @@ export function parseIndiaDateRange(from, to) {
 
 function transactionInRange(date, { start, endExclusive }) {
   if (!start && !endExclusive) return true;
-  const timestamp = date instanceof Date ? date.getTime() : new Date(date).getTime();
+  const timestamp =
+    date instanceof Date ? date.getTime() : new Date(date).getTime();
   if (!Number.isFinite(timestamp)) return false;
-  return (start === null || timestamp >= start) &&
-    (endExclusive === null || timestamp < endExclusive);
+  return (
+    (start === null || timestamp >= start) &&
+    (endExclusive === null || timestamp < endExclusive)
+  );
 }
 
 function cents(value) {
@@ -62,7 +69,10 @@ function cents(value) {
 }
 
 function ensureTimestampedForRange(rows, range) {
-  if ((range.start !== null || range.endExclusive !== null) && rows.some((row) => !row.date)) {
+  if (
+    (range.start !== null || range.endExclusive !== null) &&
+    rows.some((row) => !row.date)
+  ) {
     throw exportError(
       "This customer has transactions without reliable timestamps. Export all transactions to preserve the complete history.",
       422,
@@ -70,24 +80,45 @@ function ensureTimestampedForRange(rows, range) {
   }
 }
 
-export function buildCustomerLedgerExport(orders, customer, range = { start: null, endExclusive: null }) {
+export function buildCustomerLedgerExport(
+  orders,
+  customer,
+  range = { start: null, endExclusive: null },
+) {
   const allRows = customerLedgerRows(orders);
   const totals = customerLedgerTotals(orders);
   ensureTimestampedForRange(allRows, range);
 
   const included = allRows.filter((row) => transactionInRange(row.date, range));
   const openingBalance = allRows
-    .filter((row) => range.start !== null && row.date && row.date.getTime() < range.start)
-    .reduce((balance, row) => balance + Number(row.debit || 0) - Number(row.credit || 0), 0);
-  const totalDebit = included.reduce((sum, row) => sum + Number(row.debit || 0), 0);
-  const totalCredit = included.reduce((sum, row) => sum + Number(row.credit || 0), 0);
+    .filter(
+      (row) =>
+        range.start !== null && row.date && row.date.getTime() < range.start,
+    )
+    .reduce(
+      (balance, row) =>
+        balance + Number(row.debit || 0) - Number(row.credit || 0),
+      0,
+    );
+  const totalDebit = included.reduce(
+    (sum, row) => sum + Number(row.debit || 0),
+    0,
+  );
+  const totalCredit = included.reduce(
+    (sum, row) => sum + Number(row.credit || 0),
+    0,
+  );
   const closingBalance = openingBalance + totalDebit - totalCredit;
 
   if (
-    range.start === null && range.endExclusive === null &&
+    range.start === null &&
+    range.endExclusive === null &&
     cents(closingBalance) !== cents(totals.netBalance)
   ) {
-    throw exportError("The customer ledger does not reconcile to the accounting projection.", 500);
+    throw exportError(
+      "The customer ledger does not reconcile to the accounting projection.",
+      500,
+    );
   }
 
   let runningBalance = openingBalance;
@@ -109,24 +140,76 @@ export function buildCustomerLedgerExport(orders, customer, range = { start: nul
       "",
     ];
   });
-  const period = range.start === null && range.endExclusive === null
-    ? "All transactions"
-    : `${range.start === null ? "Beginning" : indiaDateLabel(range.start)} to ${range.endExclusive === null ? "Latest" : indiaDateLabel(range.endExclusive - 1)}`;
+  const period =
+    range.start === null && range.endExclusive === null
+      ? "All transactions"
+      : `${range.start === null ? "Beginning" : indiaDateLabel(range.start)} to ${range.endExclusive === null ? "Latest" : indiaDateLabel(range.endExclusive - 1)}`;
   const rows = [
-    ["Record Type", "Transaction Date/Time", "Description", "Order Number", "Payment Reference", "Business Order Date", "Debit INR", "Credit INR", "Running Balance INR", "Current Available Advance INR"],
+    [
+      "Record Type",
+      "Transaction Date/Time",
+      "Description",
+      "Order Number",
+      "Payment Reference",
+      "Business Order Date",
+      "Debit INR",
+      "Credit INR",
+      "Running Balance INR",
+      "Current Available Advance INR",
+    ],
     ["Customer", "", customer.name || "", "", "", "", "", "", "", ""],
     ["Period", "", period, "", "", "", "", "", "", ""],
-    ["Opening Balance", "", "Balance before selected period", "", "", "", 0, 0, openingBalance, ""],
+    [
+      "Opening Balance",
+      "",
+      "Balance before selected period",
+      "",
+      "",
+      "",
+      0,
+      0,
+      openingBalance,
+      "",
+    ],
     ...transactionRows,
     ["Total Debit", "", "", "", "", "", totalDebit, 0, "", ""],
     ["Total Credit", "", "", "", "", "", 0, totalCredit, "", ""],
-    ["Closing Balance", "", "Opening + Debit - Credit", "", "", "", "", "", closingBalance, ""],
-    ["Available Advance", "", "Shown separately from outstanding due", "", "", "", "", "", "", totals.availableAdvance],
+    [
+      "Closing Balance",
+      "",
+      "Opening + Debit - Credit",
+      "",
+      "",
+      "",
+      "",
+      "",
+      closingBalance,
+      "",
+    ],
+    [
+      "Available Advance",
+      "",
+      "Shown separately from outstanding due",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      totals.availableAdvance,
+    ],
   ];
 
   if (cents(runningBalance) !== cents(closingBalance))
     throw exportError("The exported running balance does not reconcile.", 500);
-  return { rows, openingBalance, totalDebit, totalCredit, closingBalance, availableAdvance: totals.availableAdvance };
+  return {
+    rows,
+    openingBalance,
+    totalDebit,
+    totalCredit,
+    closingBalance,
+    availableAdvance: totals.availableAdvance,
+  };
 }
 
 function describeLedgerEvent(row) {
@@ -134,18 +217,29 @@ function describeLedgerEvent(row) {
     case "Order":
       return `Order created${row.deliveryStatus ? ` (${row.deliveryStatus})` : ""}`;
     case "Payment": {
-      const targets = (row.allocations || []).map((allocation) =>
-        `${allocation.targetReference}: INR ${Number(allocation.amount).toFixed(2)}`,
+      const targets = (row.allocations || []).map(
+        (allocation) =>
+          `${allocation.targetReference}: INR ${Number(allocation.amount).toFixed(2)}`,
       );
       const details = [row.method].filter(Boolean).join("; ");
-      return ["Payment received", details, targets.length ? `Allocated to ${targets.join(", ")}` : ""].filter(Boolean).join(" - ");
+      return [
+        "Payment received",
+        details,
+        targets.length ? `Allocated to ${targets.join(", ")}` : "",
+      ]
+        .filter(Boolean)
+        .join(" - ");
     }
     case "Previous Due Adjustment":
-      return row.reason ? `Previous due adjustment: ${row.reason}` : "Previous due adjustment";
+      return row.reason
+        ? `Previous due adjustment: ${row.reason}`
+        : "Previous due adjustment";
     case "Advance Application":
       return `Advance applied${row.targetReference ? ` to ${row.targetReference}` : ""}`;
     case "Cancellation Reversal":
-      return row.reason ? `Cancellation reversal: ${row.reason}` : "Cancellation reversal";
+      return row.reason
+        ? `Cancellation reversal: ${row.reason}`
+        : "Cancellation reversal";
     case "Adjustment Reversal":
       return "Adjustment reversal";
     case "Payment Allocation Reversal":
@@ -157,7 +251,10 @@ function describeLedgerEvent(row) {
   }
 }
 
-export function buildPaymentDetailsExport(orders, range = { start: null, endExclusive: null }) {
+export function buildPaymentDetailsExport(
+  orders,
+  range = { start: null, endExclusive: null },
+) {
   const accounting = calculateFifoAccounting(orders);
   const allEntries = [];
   const orderById = new Map(orders.map((order) => [String(order._id), order]));
@@ -180,9 +277,15 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
 
     for (const payment of order.payments || []) {
       const paymentId = String(payment._id || "");
-      const paymentDate = transactionTimestamp(payment.paidAt, payment.createdAt, payment._id);
-      const projectedAllocations = accounting.allocations.filter((allocation) =>
-        allocation.paymentOrderId === orderId && allocation.paymentId === paymentId,
+      const paymentDate = transactionTimestamp(
+        payment.paidAt,
+        payment.createdAt,
+        payment._id,
+      );
+      const projectedAllocations = accounting.allocations.filter(
+        (allocation) =>
+          allocation.paymentOrderId === orderId &&
+          allocation.paymentId === paymentId,
       );
       const allocationDetails = projectedAllocations.map((allocation) => {
         const target = orderById.get(allocation.targetOrderId);
@@ -193,8 +296,14 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
           amount: Number(allocation.amount),
         };
       });
-      const allocatedAmount = allocationDetails.reduce((sum, item) => sum + item.amount, 0);
-      const unallocatedAdvance = Math.max(0, Number(payment.amount || 0) - allocatedAmount);
+      const allocatedAmount = allocationDetails.reduce(
+        (sum, item) => sum + item.amount,
+        0,
+      );
+      const unallocatedAdvance = Math.max(
+        0,
+        Number(payment.amount || 0) - allocatedAmount,
+      );
       if (unallocatedAdvance > 0) {
         allocationDetails.push({
           allocationType: "customer-advance-credit",
@@ -203,23 +312,43 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
           amount: unallocatedAdvance,
         });
       }
-      if (cents(allocationDetails.reduce((sum, item) => sum + item.amount, 0)) !== cents(payment.amount))
-        throw exportError(`Payment ${paymentId} allocations do not equal the received amount.`, 500);
+      if (
+        cents(allocationDetails.reduce((sum, item) => sum + item.amount, 0)) !==
+        cents(payment.amount)
+      )
+        throw exportError(
+          `Payment ${paymentId} allocations do not equal the received amount.`,
+          500,
+        );
 
-      const reversedAllocations = orders.flatMap((item) => item.cancellationReversal?.reversedAllocations || [])
-        .filter((item) => String(item.paymentOrderId) === orderId && String(item.paymentId) === paymentId)
+      const reversedAllocations = orders
+        .flatMap((item) => item.cancellationReversal?.reversedAllocations || [])
+        .filter(
+          (item) =>
+            String(item.paymentOrderId) === orderId &&
+            String(item.paymentId) === paymentId,
+        )
         .map((item) => ({
           targetOrderId: String(item.targetOrder),
-          targetOrderNumber: orderById.get(String(item.targetOrder))?.orderNumber || "",
+          targetOrderNumber:
+            orderById.get(String(item.targetOrder))?.orderNumber || "",
           amount: Number(item.amount),
           date: item.date || "",
           owner: item.owner || {},
         }));
-      const replacementAllocations = orders.flatMap((item) => item.cancellationReversal?.replacementAllocations || [])
-        .filter((item) => String(item.paymentOrderId) === orderId && String(item.paymentId) === paymentId)
+      const replacementAllocations = orders
+        .flatMap(
+          (item) => item.cancellationReversal?.replacementAllocations || [],
+        )
+        .filter(
+          (item) =>
+            String(item.paymentOrderId) === orderId &&
+            String(item.paymentId) === paymentId,
+        )
         .map((item) => ({
           targetOrderId: String(item.targetOrder),
-          targetOrderNumber: orderById.get(String(item.targetOrder))?.orderNumber || "",
+          targetOrderNumber:
+            orderById.get(String(item.targetOrder))?.orderNumber || "",
           amount: Number(item.amount),
           date: item.date || "",
           owner: item.owner || {},
@@ -249,7 +378,11 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
 
     const adjustment = order.previousDueAdjustment;
     if (adjustment) {
-      const date = transactionTimestamp(adjustment.date, order.createdAt, order._id);
+      const date = transactionTimestamp(
+        adjustment.date,
+        order.createdAt,
+        order._id,
+      );
       add(date, `adjustment|${orderId}`, {
         recordType: "Previous Due Adjustment",
         transactionId: `adjustment:${orderId}`,
@@ -267,8 +400,14 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
       });
     }
 
-    for (const [index, application] of (order.advanceApplications || []).entries()) {
-      const date = transactionTimestamp(application.appliedAt, order.createdAt, order._id);
+    for (const [index, application] of (
+      order.advanceApplications || []
+    ).entries()) {
+      const date = transactionTimestamp(
+        application.appliedAt,
+        order.createdAt,
+        order._id,
+      );
       add(date, `advance|${orderId}|${index}`, {
         recordType: "Advance Application",
         transactionId: `advance:${orderId}:${index}`,
@@ -276,7 +415,9 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
         customerId: String(order.customer?._id || order.customer || ""),
         orderId,
         orderNumber: order.orderNumber,
-        advanceSourceOrderId: String(application.sourceOrder?._id || application.sourceOrder || ""),
+        advanceSourceOrderId: String(
+          application.sourceOrder?._id || application.sourceOrder || "",
+        ),
         advanceAmount: Number(application.amount),
         recordedById: application.owner?.id || "",
         recordedByName: application.owner?.name || "",
@@ -286,7 +427,11 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
 
     const reversal = order.cancellationReversal;
     if (reversal) {
-      const date = transactionTimestamp(reversal.date, order.updatedAt, order._id);
+      const date = transactionTimestamp(
+        reversal.date,
+        order.updatedAt,
+        order._id,
+      );
       add(date, `cancellation|${orderId}`, {
         recordType: "Cancellation Reversal",
         transactionId: `cancellation:${orderId}`,
@@ -302,8 +447,14 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
         recordedByName: reversal.owner?.name || "",
         recordedByEmail: reversal.owner?.email || "",
       });
-      for (const [index, allocation] of (reversal.reversedAllocations || []).entries()) {
-        const allocationDate = transactionTimestamp(allocation.date, date, order._id);
+      for (const [index, allocation] of (
+        reversal.reversedAllocations || []
+      ).entries()) {
+        const allocationDate = transactionTimestamp(
+          allocation.date,
+          date,
+          order._id,
+        );
         add(allocationDate, `allocation-reversal|${orderId}|${index}`, {
           recordType: "Payment Allocation Reversal",
           transactionId: `allocation-reversal:${orderId}:${index}`,
@@ -318,8 +469,14 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
           recordedByEmail: allocation.owner?.email || "",
         });
       }
-      for (const [index, allocation] of (reversal.replacementAllocations || []).entries()) {
-        const allocationDate = transactionTimestamp(allocation.date, date, order._id);
+      for (const [index, allocation] of (
+        reversal.replacementAllocations || []
+      ).entries()) {
+        const allocationDate = transactionTimestamp(
+          allocation.date,
+          date,
+          order._id,
+        );
         add(allocationDate, `allocation-replacement|${orderId}|${index}`, {
           recordType: "Payment Allocation Replacement",
           transactionId: `allocation-replacement:${orderId}:${index}`,
@@ -337,7 +494,10 @@ export function buildPaymentDetailsExport(orders, range = { start: null, endExcl
     }
   }
 
-  ensureTimestampedForRange(allEntries.map((entry) => ({ date: entry.date })), range);
+  ensureTimestampedForRange(
+    allEntries.map((entry) => ({ date: entry.date })),
+    range,
+  );
   return allEntries
     .filter((entry) => transactionInRange(entry.date, range))
     .sort((a, b) => {
@@ -436,11 +596,14 @@ export const paymentDetailsFields = [
   "recordedByEmail",
 ];
 
-export function paymentDetailsExportRows(orders, range = { start: null, endExclusive: null }) {
+export function paymentDetailsExportRows(
+  orders,
+  range = { start: null, endExclusive: null },
+) {
   return buildPaymentDetailsExport(orders, range).map((record) =>
     paymentDetailsFields.map((field) => {
       const value = record[field];
-      return value instanceof Date ? indiaTimestamp(value) : value ?? "";
+      return value instanceof Date ? indiaTimestamp(value) : (value ?? "");
     }),
   );
 }
