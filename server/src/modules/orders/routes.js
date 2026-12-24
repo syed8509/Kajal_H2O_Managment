@@ -71,7 +71,7 @@ router.get("/api/orders", async (_req, res, next) => {
     next(e);
   }
 });
-router.post("/api/orders", async (req, Fres, next) => {
+router.post("/api/orders", async (req, res, next) => {
   try {
     const { customerId, items } = req.body;
     if (!mongoose.isValidObjectId(customerId))

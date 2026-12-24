@@ -1077,6 +1077,60 @@ td b {
 	resize: vertical
 }
 
+.customer-picker {
+	position: relative
+}
+
+.customer-picker-menu {
+	position: absolute;
+	top: calc(100% + 5px);
+	left: 0;
+	right: 0;
+	z-index: 5;
+	max-height: 230px;
+	overflow-y: auto;
+	background: #fff;
+	border: 1px solid #dce6ee;
+	border-radius: 8px;
+	box-shadow: 0 12px 28px #0b35582b
+}
+
+.customer-picker-option {
+	width: 100%;
+	display: grid;
+	gap: 3px;
+	padding: 10px 12px;
+	border: 0;
+	border-bottom: 1px solid #edf1f5;
+	background: #fff;
+	text-align: left;
+	color: #263f55
+}
+
+.customer-picker-option:last-child {
+	border-bottom: 0
+}
+
+.customer-picker-option:hover,
+.customer-picker-option[aria-selected='true'] {
+	background: #edf8ff
+}
+
+.customer-picker-option b {
+	font-size: 12px
+}
+
+.customer-picker-option small {
+	color: #71839a;
+	font-size: 10px
+}
+
+.customer-picker-empty {
+	padding: 12px;
+	color: #71839a;
+	font-size: 11px
+}
+
 .modal-actions {
 	display: flex;
 	justify-content: flex-end;

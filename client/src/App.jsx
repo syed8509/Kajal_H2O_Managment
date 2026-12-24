@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -1146,6 +1152,108 @@ function CustomerModal({ initial, onClose, onSave }) {
     </Modal>
   );
 }
+function SearchableCustomerSelect({ customers, value, onChange }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const selectedCustomer = customers.find((customer) => customer._id === value);
+  const filteredCustomers = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    if (!search) return customers;
+    return customers.filter((customer) =>
+      `${customer.name || ""} ${customer.phone || ""} ${customer.address || ""}`
+        .toLowerCase()
+        .includes(search),
+    );
+  }, [customers, query]);
+
+  useEffect(() => {
+    if (!value) return;
+    const customer = customers.find((item) => item._id === value);
+    if (customer) {
+      setQuery(`${customer.name} — ${customer.phone}`);
+    }
+  }, [customers, value]);
+
+  useEffect(() => {
+    function closePicker(event) {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("mousedown", closePicker);
+    return () => document.removeEventListener("mousedown", closePicker);
+  }, []);
+
+  function selectCustomer(customer) {
+    setQuery(`${customer.name} — ${customer.phone}`);
+    onChange(customer._id);
+    setOpen(false);
+  }
+
+  function handleSearch(valueToSearch) {
+    setQuery(valueToSearch);
+    if (selectedCustomer) onChange("");
+    setOpen(true);
+  }
+
+  return (
+    <div className="customer-picker" ref={rootRef}>
+      <input
+        required={!value}
+        value={query}
+        onChange={(e) => handleSearch(e.target.value)}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setOpen(false);
+          } else if (
+            e.key === "Enter" &&
+            open &&
+            filteredCustomers.length
+          ) {
+            e.preventDefault();
+            selectCustomer(filteredCustomers[0]);
+          }
+        }}
+        placeholder="Search by name, phone or address"
+        aria-expanded={open}
+        aria-controls="customer-picker-options"
+        autoComplete="off"
+      />
+      {open && (
+        <div
+          id="customer-picker-options"
+          className="customer-picker-menu"
+          role="listbox"
+        >
+          {filteredCustomers.length ? (
+            filteredCustomers.map((customer) => (
+              <button
+                type="button"
+                key={customer._id}
+                className="customer-picker-option"
+                role="option"
+                aria-selected={customer._id === value}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => selectCustomer(customer)}
+              >
+                <b>{customer.name}</b>
+                <small>
+                  {customer.phone}
+                  {customer.address ? ` · ${customer.address}` : ""}
+                </small>
+              </button>
+            ))
+          ) : (
+            <div className="customer-picker-empty">
+              No customer matches this search.
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OrderModal({ customers, onClose, onSave, onLoadAccount }) {
   const [customerId, setCustomerId] = useState("");
   const [items, setItems] = useState([
@@ -1269,24 +1377,17 @@ function OrderModal({ customers, onClose, onSave, onLoadAccount }) {
       >
         <div className="form-grid">
           <Field label="Customer *" wide>
-            <select
-              required
+            <SearchableCustomerSelect
+              customers={customers}
               value={customerId}
-              onChange={(e) => {
-                setCustomerId(e.target.value);
-                const c = customers.find((x) => x._id === e.target.value);
+              onChange={(nextCustomerId) => {
+                setCustomerId(nextCustomerId);
+                const c = customers.find((x) => x._id === nextCustomerId);
                 setAddress(c?.address || "");
                 setInitialPayment("0");
                 setAdjustmentReason("");
               }}
-            >
-              <option value="">Choose customer</option>
-              {customers.map((c) => (
-                <option key={c._id} value={c._id}>
-                  {c.name} — {c.phone}
-                </option>
-              ))}
-            </select>
+            />
             {!customers.length && (
               <small className="form-hint">
                 Add a customer before creating an order.
